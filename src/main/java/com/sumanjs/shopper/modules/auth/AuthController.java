@@ -5,17 +5,20 @@ import com.sumanjs.shopper.common.decorators.Public;
 import com.sumanjs.shopper.common.response.ApiResponse;
 import com.sumanjs.shopper.modules.auth.config.UserPrincipal;
 import com.sumanjs.shopper.modules.auth.dto.AuthResponse;
+import com.sumanjs.shopper.modules.auth.dto.EmailDto;
 import com.sumanjs.shopper.modules.auth.dto.LoginDto;
 import com.sumanjs.shopper.modules.auth.dto.MeResponse;
 import com.sumanjs.shopper.modules.auth.dto.RefreshResponse;
 import com.sumanjs.shopper.modules.auth.dto.RefreshTokenDto;
 import com.sumanjs.shopper.modules.auth.dto.RegisterDto;
+import com.sumanjs.shopper.modules.auth.dto.RegisterResponse;
+import com.sumanjs.shopper.modules.auth.dto.ResetPasswordDto;
+import com.sumanjs.shopper.modules.auth.dto.VerifyEmailDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -26,20 +29,22 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 @RestController
 @RequestMapping("/api/v1/auth")
-@Tag(name = "Auth", description = "Registration, login and token management")
+@Tag(name = "Auth", description = "Registration, verification, login and token management")
 public class AuthController {
 
   private final AuthService authService;
 
   @Public
-  @Operation(summary = "Request a password reset (not implemented yet)")
+  @Operation(summary = "Email a password reset code")
   @PostMapping("/forget-password")
-  public ResponseEntity<ApiResponse.ErrorResponse> forgetPassword() {
-    return ApiResponse.error(HttpStatus.NOT_IMPLEMENTED, "Password reset is not available yet.");
+  public ResponseEntity<ApiResponse<Void>> forgetPassword(@Valid @RequestBody EmailDto dto) {
+    authService.forgetPassword(dto);
+    return ApiResponse.ok(
+        "If an account exists for this email, a password reset code has been sent.", null);
   }
 
   @Public
-  @Operation(summary = "Login with email and password; returns access and refresh tokens")
+  @Operation(summary = "Login with email and password; returns tokens and the user")
   @PostMapping("/login")
   public ResponseEntity<ApiResponse<AuthResponse>> loginUser(
       @Valid @RequestBody LoginDto loginDto) {
@@ -63,7 +68,7 @@ public class AuthController {
   }
 
   @Public
-  @Operation(summary = "Exchange a refresh token for a new access and refresh token pair")
+  @Operation(summary = "Exchange a refresh token for a new token pair")
   @PostMapping("/refresh")
   public ResponseEntity<ApiResponse<RefreshResponse>> refreshToken(
       @Valid @RequestBody RefreshTokenDto refreshTokenDto) {
@@ -72,18 +77,38 @@ public class AuthController {
   }
 
   @Public
-  @Operation(summary = "Register a new account")
+  @Operation(summary = "Register; a 6-digit verification code is emailed (no tokens yet)")
   @PostMapping("/register")
-  public ResponseEntity<ApiResponse<AuthResponse>> registerUser(
+  public ResponseEntity<ApiResponse<RegisterResponse>> registerUser(
       @Valid @RequestBody RegisterDto registerDto) {
     return ApiResponse.created(
-        "Account registered successfully.", authService.registerUsers(registerDto));
+        "Account registered. A verification code has been sent to your email.",
+        authService.registerUsers(registerDto));
   }
 
   @Public
-  @Operation(summary = "Reset a password with a reset token (not implemented yet)")
+  @Operation(summary = "Send a new email verification code (max once per minute)")
+  @PostMapping("/resend-verification")
+  public ResponseEntity<ApiResponse<Void>> resendVerification(@Valid @RequestBody EmailDto dto) {
+    authService.resendVerification(dto);
+    return ApiResponse.ok(
+        "If an unverified account exists for this email, a new verification code has been sent.",
+        null);
+  }
+
+  @Public
+  @Operation(summary = "Reset the password with the emailed code; signs out all sessions")
   @PostMapping("/reset-password")
-  public ResponseEntity<ApiResponse.ErrorResponse> resetPassword() {
-    return ApiResponse.error(HttpStatus.NOT_IMPLEMENTED, "Password reset is not available yet.");
+  public ResponseEntity<ApiResponse<Void>> resetPassword(@Valid @RequestBody ResetPasswordDto dto) {
+    authService.resetPassword(dto);
+    return ApiResponse.ok("Password reset successfully. Please log in again.", null);
+  }
+
+  @Public
+  @Operation(summary = "Verify the email OTP; completes registration and returns tokens")
+  @PostMapping("/verify-email")
+  public ResponseEntity<ApiResponse<AuthResponse>> verifyEmail(
+      @Valid @RequestBody VerifyEmailDto dto) {
+    return ApiResponse.ok("Email verified successfully.", authService.verifyEmail(dto));
   }
 }

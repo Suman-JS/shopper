@@ -68,11 +68,22 @@ public class GlobalExceptionHandler {
     return ApiResponse.error(HttpStatus.FORBIDDEN, "Account is disabled.");
   }
 
+  @ExceptionHandler(EmailNotVerifiedException.class)
+  public ResponseEntity<ApiResponse.ErrorResponse> handleEmailNotVerified(
+      EmailNotVerifiedException ex) {
+    return ApiResponse.error(HttpStatus.FORBIDDEN, ex.getMessage());
+  }
+
   @ExceptionHandler(DataIntegrityViolationException.class)
   public ResponseEntity<ApiResponse.ErrorResponse> handleIntegrity(
       DataIntegrityViolationException ex) {
     return ApiResponse.error(
         HttpStatus.CONFLICT, "The requested resource conflicts with existing data.");
+  }
+
+  @ExceptionHandler(InvalidOtpException.class)
+  public ResponseEntity<ApiResponse.ErrorResponse> handleInvalidOtp(InvalidOtpException ex) {
+    return ApiResponse.error(HttpStatus.BAD_REQUEST, ex.getMessage());
   }
 
   @ExceptionHandler(InvalidTokenException.class)

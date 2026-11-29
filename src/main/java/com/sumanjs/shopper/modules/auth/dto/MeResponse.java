@@ -11,7 +11,8 @@ public record MeResponse(
     String emailAddress,
     String countryCode,
     String phoneNumber,
-    RolesEnum role) {
+    RolesEnum role,
+    boolean emailVerified) {
 
   public static MeResponse from(Users user) {
     return new MeResponse(
@@ -21,6 +22,7 @@ public record MeResponse(
         user.getEmailAddress(),
         user.getCountryCode(),
         user.getPhoneNumber(),
-        user.getRole());
+        user.getRole(),
+        user.getEmailVerifiedAt() != null);
   }
 }

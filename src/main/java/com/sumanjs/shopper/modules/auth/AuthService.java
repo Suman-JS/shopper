@@ -2,25 +2,32 @@ package com.sumanjs.shopper.modules.auth;
 
 import com.google.i18n.phonenumbers.NumberParseException;
 import com.google.i18n.phonenumbers.PhoneNumberUtil;
+import com.sumanjs.shopper.common.response.EmailNotVerifiedException;
+import com.sumanjs.shopper.common.response.InvalidOtpException;
 import com.sumanjs.shopper.common.response.ResourceConflictException;
 import com.sumanjs.shopper.modules.auth.config.UserPrincipal;
 import com.sumanjs.shopper.modules.auth.dto.AuthResponse;
+import com.sumanjs.shopper.modules.auth.dto.EmailDto;
 import com.sumanjs.shopper.modules.auth.dto.LoginDto;
 import com.sumanjs.shopper.modules.auth.dto.MeResponse;
 import com.sumanjs.shopper.modules.auth.dto.RefreshResponse;
 import com.sumanjs.shopper.modules.auth.dto.RefreshTokenDto;
 import com.sumanjs.shopper.modules.auth.dto.RegisterDto;
+import com.sumanjs.shopper.modules.auth.dto.RegisterResponse;
+import com.sumanjs.shopper.modules.auth.dto.ResetPasswordDto;
+import com.sumanjs.shopper.modules.auth.dto.VerifyEmailDto;
+import com.sumanjs.shopper.modules.auth.enums.OtpPurposeEnum;
 import com.sumanjs.shopper.modules.auth.repositories.AuthRepository;
 import com.sumanjs.shopper.modules.users.entity.Users;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -46,12 +53,21 @@ public class AuthService {
 
   private final AuthRepository authRepository;
   private final PasswordEncoder passwordEncoder;
-
   private final AuthenticationManager manager;
-
   private final LoginAttemptService loginAttemptService;
-
   private final RefreshTokenService refreshTokenService;
+  private final OtpService otpService;
+  private final UserAccountService userAccountService;
+  private final AuthMailService authMailService;
+
+  public void forgetPassword(EmailDto dto) {
+    authRepository
+        .findByEmailAddress(normalizeEmail(dto.getEmailAddress()))
+        .ifPresent(user ->
+            otpService
+                .issue(user.getId(), OtpPurposeEnum.PASSWORD_RESET)
+                .ifPresent(code -> authMailService.sendPasswordResetCode(user, code)));
+  }
 
   public AuthResponse login(LoginDto loginDto) {
     String email = normalizeEmail(loginDto.getEmailAddress());
@@ -68,8 +84,13 @@ public class AuthService {
 
     UserPrincipal principal = (UserPrincipal) authentication.getPrincipal();
     loginAttemptService.recordSuccess(principal.getId());
-    return new AuthResponse(
-        refreshTokenService.issueTokens(principal.getUser()), MeResponse.from(principal.getUser()));
+
+    Users user = principal.getUser();
+    if (user.getEmailVerifiedAt() == null) {
+      throw new EmailNotVerifiedException();
+    }
+
+    return new AuthResponse(refreshTokenService.issueTokens(user), MeResponse.from(user));
   }
 
   public void logout(UserPrincipal principal, RefreshTokenDto refreshTokenDto) {
@@ -84,8 +105,7 @@ public class AuthService {
     return new RefreshResponse(refreshTokenService.rotate(refreshTokenDto.getRefreshToken()));
   }
 
-  @Transactional
-  public AuthResponse registerUsers(RegisterDto registerDto) {
+  public RegisterResponse registerUsers(RegisterDto registerDto) {
     String email = normalizeEmail(registerDto.getEmailAddress());
     String countryCode = blankToNull(registerDto.getCountryCode());
     String phoneNumber = blankToNull(registerDto.getPhoneNumber());
@@ -109,6 +129,49 @@ public class AuthService {
     user.setPhone(phone);
 
     Users saved = authRepository.saveAndFlush(user);
-    return new AuthResponse(refreshTokenService.issueTokens(saved), MeResponse.from(saved));
+    sendVerificationCode(saved);
+
+    return new RegisterResponse(MeResponse.from(saved), OtpService.TTL.toSeconds());
+  }
+
+  public void resendVerification(EmailDto dto) {
+    authRepository
+        .findByEmailAddress(normalizeEmail(dto.getEmailAddress()))
+        .filter(u -> u.getEmailVerifiedAt() == null)
+        .ifPresent(this::sendVerificationCode);
+  }
+
+  public void resetPassword(ResetPasswordDto dto) {
+    Users user =
+        authRepository
+            .findByEmailAddress(normalizeEmail(dto.getEmailAddress()))
+            .orElseThrow(InvalidOtpException::new);
+
+    otpService.verify(user.getId(), OtpPurposeEnum.PASSWORD_RESET, dto.getOtp());
+    userAccountService.resetPassword(user.getId(), passwordEncoder.encode(dto.getNewPassword()));
+  }
+
+  public AuthResponse verifyEmail(VerifyEmailDto dto) {
+    Users user =
+        authRepository
+            .findByEmailAddress(normalizeEmail(dto.getEmailAddress()))
+            .filter(u -> u.getEmailVerifiedAt() == null)
+            .orElseThrow(InvalidOtpException::new);
+
+    if (!new UserPrincipal(user).isEnabled()) {
+      throw new DisabledException("Account is disabled.");
+    }
+
+    otpService.verify(user.getId(), OtpPurposeEnum.EMAIL_VERIFICATION, dto.getOtp());
+    userAccountService.markEmailVerified(user.getId());
+
+    Users verified = authRepository.findById(user.getId()).orElseThrow(InvalidOtpException::new);
+    return new AuthResponse(refreshTokenService.issueTokens(verified), MeResponse.from(verified));
+  }
+
+  private void sendVerificationCode(Users user) {
+    otpService
+        .issue(user.getId(), OtpPurposeEnum.EMAIL_VERIFICATION)
+        .ifPresent(code -> authMailService.sendVerificationCode(user, code));
   }
 }

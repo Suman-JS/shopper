@@ -15,7 +15,6 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class JWTService {
-
   public record IssuedToken(String token, Instant issuedAt, Instant expiresAt) {
     public long expiresInSeconds() {
       return expiresAt.getEpochSecond() - issuedAt.getEpochSecond();
@@ -28,10 +27,18 @@ public class JWTService {
 
   private static final int MIN_SECRET_BYTES = 32;
 
-  private static SecretKey buildKey(String secret, String propertyName) {
-    if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < MIN_SECRET_BYTES) {
+  private static SecretKey buildKey(String secret, String envName) {
+    if (secret == null || secret.isBlank() || secret.startsWith("${")) {
       throw new IllegalStateException(
-          propertyName + " must be set and at least " + MIN_SECRET_BYTES + " characters long.");
+          envName
+              + " is not set. Add it to your .env file (see .env.example), e.g. "
+              + "`"
+              + envName
+              + "=$(openssl rand -hex 32)`.");
+    }
+    if (secret.getBytes(StandardCharsets.UTF_8).length < MIN_SECRET_BYTES) {
+      throw new IllegalStateException(
+          envName + " must be at least " + MIN_SECRET_BYTES + " characters long.");
     }
     return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
   }
@@ -44,8 +51,8 @@ public class JWTService {
 
   public JWTService(JwtProperties jwtProperties) {
     this.jwtProperties = jwtProperties;
-    this.accessKey = buildKey(jwtProperties.getAccessSecret(), "app.jwt.access-secret");
-    this.refreshKey = buildKey(jwtProperties.getRefreshSecret(), "app.jwt.refresh-secret");
+    this.accessKey = buildKey(jwtProperties.getAccessSecret(), "JWT_ACCESS_SECRET");
+    this.refreshKey = buildKey(jwtProperties.getRefreshSecret(), "JWT_REFRESH_SECRET");
 
     if (jwtProperties.getAccessSecret().equals(jwtProperties.getRefreshSecret())) {
       throw new IllegalStateException(
