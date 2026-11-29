@@ -1,7 +1,7 @@
 package com.sumanjs.shopper.modules.auth.config;
 
 import com.sumanjs.shopper.common.response.ApiResponse;
-import com.sumanjs.shopper.modules.auth.AuthService;
+import com.sumanjs.shopper.modules.auth.repositories.AuthRepository;
 import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -13,10 +13,12 @@ import org.springframework.security.config.annotation.authentication.configurati
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import tools.jackson.databind.ObjectMapper;
 
@@ -55,8 +57,8 @@ public class SecurityConfig {
 
   @Bean
   public AuthenticationProvider authenticationProvider(
-      AuthService authService, PasswordEncoder passwordEncoder) {
-    DaoAuthenticationProvider provider = new DaoAuthenticationProvider(authService);
+      UserDetailsService userDetailsService, PasswordEncoder passwordEncoder) {
+    DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
     provider.setPasswordEncoder(passwordEncoder);
     return provider;
   }
@@ -72,6 +74,8 @@ public class SecurityConfig {
       HttpSecurity http,
       AuthenticationProvider authenticationProvider,
       PublicEndpointAuthorizationManager publicAuthorization,
+      JWTService jwtService,
+      AuthRepository authRepository,
       AuthenticationEntryPoint apiAuthenticationEntryPoint,
       AccessDeniedHandler apiAccessDeniedHandler)
       throws Exception {
@@ -94,9 +98,11 @@ public class SecurityConfig {
             exceptions
                 .authenticationEntryPoint(apiAuthenticationEntryPoint)
                 .accessDeniedHandler(apiAccessDeniedHandler))
-        .httpBasic(basic -> basic.authenticationEntryPoint(apiAuthenticationEntryPoint))
         .sessionManagement(
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+        .addFilterBefore(
+            new JwtAuthenticationFilter(jwtService, authRepository),
+            UsernamePasswordAuthenticationFilter.class)
         .build();
   }
 }

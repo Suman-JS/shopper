@@ -5,6 +5,7 @@ import com.sumanjs.shopper.modules.users.entity.Users;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -14,6 +15,14 @@ import org.springframework.security.core.userdetails.UserDetails;
 public class UserPrincipal implements UserDetails {
 
   private final Users user;
+
+  public UUID getId() {
+    return user.getId();
+  }
+
+  public Users getUser() {
+    return user;
+  }
 
   @Override
   public Collection<? extends GrantedAuthority> getAuthorities() {
