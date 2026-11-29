@@ -1,0 +1,51 @@
+services:
+  postgres:
+    image: postgres:19
+    container_name: postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DATABASE}
+      POSTGRES_USER: ${POSTGRES_USERNAME}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "${POSTGRES_PORT:-22120}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U ${POSTGRES_USERNAME} -d ${POSTGRES_DATABASE}
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  dragonfly:
+    image: docker.dragonflydb.io/dragonflydb/dragonfly:latest
+    container_name: dragonfly
+    restart: unless-stopped
+    ulimits:
+      memlock: -1
+    ports:
+      - "${DRAGONFLY_PORT:-6788}:6379"
+    volumes:
+      - dragonfly_data:/data
+    command:
+      - dragonfly
+      - --logtostderr
+      - --dir=/data
+      - --dbfilename=dump
+      - --requirepass=${DRAGONFLY_PASSWORD}
+    environment:
+      DRAGONFLY_PASSWORD: ${DRAGONFLY_PASSWORD}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - REDISCLI_AUTH="$$DRAGONFLY_PASSWORD" redis-cli ping
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+  dragonfly_data:

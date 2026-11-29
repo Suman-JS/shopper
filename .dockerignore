@@ -1,0 +1,15 @@
+
+.git
+.gitignore
+.idea
+.vscode
+.mvn/wrapper/maven-wrapper.jar
+target/
+build/
+*.log
+.env
+.env.*
+!.env.example
+Dockerfile*
+compose*.yaml
+compose*.yml

@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+printf '%s\n' 'Running Spotless formatting validation...'
+make format-check
+printf '%s\n' 'Formatting validation passed.'

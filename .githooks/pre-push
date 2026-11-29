@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+printf '%s\n' 'Running test suite...'
+make test
+printf '%s\n' 'All tests passed. Push allowed.'
