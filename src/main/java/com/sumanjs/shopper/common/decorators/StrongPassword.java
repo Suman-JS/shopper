@@ -1,6 +1,5 @@
 package com.sumanjs.shopper.common.decorators;
 
-import com.sumanjs.shopper.common.decorators.validator.StrongPasswordValidator;
 import jakarta.validation.Constraint;
 import jakarta.validation.Payload;
 import java.lang.annotation.Documented;
@@ -8,6 +7,8 @@ import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+
+import com.sumanjs.shopper.common.validators.StrongPasswordValidator;
 
 @Documented
 @Constraint(validatedBy = StrongPasswordValidator.class)

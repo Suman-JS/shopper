@@ -24,7 +24,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 
 @Entity
-@Table(name = "users", schema = "public")
+@Table(name = "users")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -44,11 +44,20 @@ public class Users {
   @Column(name = "email_address", nullable = false, length = 255)
   private String emailAddress;
 
+  @Column(name = "email_verified_at", nullable = true)
+  private Instant emailVerifiedAt;
+
   @Column(name = "country_code", length = 10)
   private String countryCode;
 
   @Column(name = "phone_number", length = 20)
   private String phoneNumber;
+
+  @Column(name = "phone_e164")
+  private String phone;
+
+  @Column(name = "phone_verified_at", nullable = true)
+  private Instant phoneVerifiedAt;
 
   @Column(nullable = false, length = 255, name = "password_hash")
   private String passwordHash;

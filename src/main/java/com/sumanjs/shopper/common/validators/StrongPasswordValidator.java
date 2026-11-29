@@ -1,4 +1,4 @@
-package com.sumanjs.shopper.common.decorators.validator;
+package com.sumanjs.shopper.common.validators;
 
 import com.sumanjs.shopper.common.decorators.StrongPassword;
 

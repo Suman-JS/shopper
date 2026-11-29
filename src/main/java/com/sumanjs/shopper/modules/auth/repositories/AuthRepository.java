@@ -16,6 +16,16 @@ public interface AuthRepository extends JpaRepository<Users, UUID> {
       SELECT u
       FROM Users u
       WHERE LOWER(u.emailAddress) = LOWER(:emailAddress)
+      AND u.deletedAt IS NULL
       """)
   Optional<Users> findByEmailAddress(@Param("emailAddress") String emailAddress);
+
+  @Query(
+      """
+      SELECT u
+      FROM Users u
+      WHERE LOWER(u.phone) = LOWER(:phone)
+      AND u.deletedAt IS NULL
+      """)
+  Optional<Users> findByPhone(@Param("phone") String phone);
 }
