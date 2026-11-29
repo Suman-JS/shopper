@@ -1,13 +1,18 @@
 package com.sumanjs.shopper.modules.auth;
 
 import com.sumanjs.shopper.common.response.ResourceConflictException;
+import com.sumanjs.shopper.modules.auth.config.JWTService;
 import com.sumanjs.shopper.modules.auth.config.UserPrincipal;
+import com.sumanjs.shopper.modules.auth.dto.LoginDto;
 import com.sumanjs.shopper.modules.auth.dto.RegisterDto;
 import com.sumanjs.shopper.modules.auth.dto.RegisterResponse;
 import com.sumanjs.shopper.modules.auth.repositories.AuthRepository;
 import com.sumanjs.shopper.modules.users.entity.Users;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -21,6 +26,8 @@ public class AuthService implements UserDetailsService {
 
   private final AuthRepository authRepository;
   private final PasswordEncoder passwordEncoder;
+  private final AuthenticationManager manager;
+  private final JWTService jwtService;
 
   public String forgetPassword() {
     return "";
@@ -35,8 +42,16 @@ public class AuthService implements UserDetailsService {
     return new UserPrincipal(user);
   }
 
-  public String login() {
-    return "";
+  public String login(LoginDto loginDto) {
+    Authentication authentication =
+        manager.authenticate(
+            new UsernamePasswordAuthenticationToken(
+                loginDto.getEmailAddress(), loginDto.getPassword()));
+
+    if (authentication.isAuthenticated()) {
+      return jwtService.generateAccessToken(loginDto.getEmailAddress());
+    }
+    return "Failed";
   }
 
   public String logout() {
